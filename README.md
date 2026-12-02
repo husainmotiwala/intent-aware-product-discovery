@@ -1,5 +1,7 @@
 # Intent-Aware Product Discovery
 
+> This is the original standalone snapshot. The [current project home](https://github.com/husainmotiwala/product-portfolio/tree/main/intent-aware-product-discovery) is in the Product Portfolio, alongside AdPilot.
+
 A shopping prototype that turns a natural-language request into a shortlist you can explain. It separates **hard requirements** from **preferences**, filters out products that break the requirements, and explains what drives the ranking.
 
 [Try the portfolio demo](https://husain-motiwala-product-portfolio.husain-im13.chatgpt.site/demo/) · [Read the case study](https://husain-motiwala-product-portfolio.husain-im13.chatgpt.site/#discovery-title)
