@@ -1,0 +1,22 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const e=require('../dist/demo/engine.js');
+const run=(q,opts)=>e.discover(q,opts);
+test('hard constraints survive both ranking modes across varied requests',()=>{
+ for(const q of ['Work calls under $150 and switch between laptop and phone','Wired headphones under $100','Wireless headphones below $90','In-ear headphones under $150','Avoid over-ear headphones for calls under $100','Excellent noise cancellation and great microphone under $60','Headphones under $0','Either excellent noise cancellation or clear calls under $60'])
+ for(const baseline of [false,true]){const o=run(q,{baseline});for(const item of o.ranked)assert.deepEqual(e.violations(item.product,o.requirements),[]);}
+});
+test('impossible quality request yields no-match, never an over-budget recommendation',()=>{const o=run('Headphones under $60 with top-tier noise cancellation and a great microphone');assert.equal(o.status,'no-match');assert.equal(o.ranked.length,0);});
+test('no catalog and no feasible wired quality do not crash',()=>{assert.equal(run('Headphones for calls',{catalog:[]}).status,'no-match');assert.equal(run('Wired headphones with excellent noise cancellation').status,'no-match');});
+test('wireless and negated wired are recognized without substring confusion',()=>{for(const q of ['Wireless headphones','I do not want wired headphones'])assert.ok(run(q).ranked.every(x=>x.product.wireless));for(const q of ['Wired headphones','I do not want wireless headphones'])assert.ok(run(q).ranked.every(x=>!x.product.wireless));});
+test('contradictory connection types require a choice',()=>{assert.equal(run('Wired and wireless headphones').status,'conflict');assert.equal(run('Wired and wireless headphones',{choices:{wired:false,wireless:true}}).status,'results');});
+test('noise cancellation negation removes that scoring signal',()=>{const o=run("Headphones for calls, I don't need noise cancellation");assert.equal(o.requirements.noisy,false);assert.ok(o.ranked.every(x=>x.parts.every(p=>p.name!=='Noise reduction')));});
+test('either-or requirements permit either acceptable quality path',()=>{const o=run('Headphones under $60 with either excellent noise cancellation or clear calls');assert.equal(o.status,'results');assert.ok(o.ranked.every(x=>x.product.anc>=4||x.product.mic>=4));});
+test('unrelated, blank, and unsupported attribute requests return honest states',()=>{for(const q of ['','Find a washing machine','Headphones with studio sound quality','Waterproof headphones'])assert.equal(run(q).status,'unsupported');});
+test('flexible budget does not impose an undisclosed fixed overage limit',()=>{const x={...e.products[0],p:200};const o=run('Headphones around $50 for calls',{catalog:[x]});assert.equal(o.status,'results');assert.equal(o.ranked[0].product.p,200);});
+test('explicit relaxation preserves every remaining constraint',()=>{const o=run('Wired headphones under $60 with excellent noise cancellation',{choices:{minAnc:null}});assert.equal(o.status,'results');assert.ok(o.ranked.every(x=>!x.product.wireless&&x.product.p<=60));});
+test('travel and microphone priorities change the winning item for a controlled catalog',()=>{const catalog=[{...e.products[0],n:'Call',mic:5,portable:1},{...e.products[0],n:'Travel',mic:2,portable:5}];assert.equal(run('Headphones for calls',{catalog}).ranked[0].product.n,'Call');assert.equal(run('Compact travel headphones',{catalog}).ranked[0].product.n,'Travel');});
+test('missing evidence cannot satisfy a hard requirement',()=>{assert.equal(run('Headphones with great microphone',{catalog:[{...e.products[0],mic:undefined}]}).status,'no-match');});
+test('out-of-stock products are excluded when availability is supplied',()=>{assert.equal(run('Headphones for calls',{catalog:[{...e.products[0],availability:'out_of_stock'}]}).status,'no-match');});
+test('new item without engagement history gets the same attribute score',()=>{const a=e.products[0],b={...a,n:'New',clicks:0};assert.deepEqual(e.components(a,e.parse('Headphones for calls')),e.components(b,e.parse('Headphones for calls')));});
+test('scores stay within bounds and rank ties deterministically',()=>{for(const q of ['Headphones for calls','Compact travel headphones','Comfortable headphones around $150','Headphones prioritize microphone','Either noise cancellation or clear calls']){const a=run(q),b=run(q);assert.deepEqual(a.ranked,b.ranked);assert.ok(a.ranked.every(x=>x.score>=0&&x.score<=100));}});
