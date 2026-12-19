@@ -35,14 +35,24 @@ function interpret(query,raw,items=catalog) {
  const v=validate(query,raw);
  // The catalog's ANC score does not certify absence of active cancellation.
  if(v.firm.some(x=>x.key==='no_anc'))v.disposition='unsupported';
- const childUse=query.match(/\bfor\s+(?:(?:my|our|a|the)\s+)?(?:kids?|children|child)\b/i)?.[0];
- const boldColor=/\b(?:bold|unusual|bright) colou?rs?\b/i.test(query);
- if(boldColor&&/\b(?:prefer(?:ably)?|ideally|nice|bonus)\b[^.;!?]*\b(?:bold|unusual|bright) colou?rs?\b/i.test(query)){
+ const childUse=query.match(/\bfor\s+(?:(?:my|our|a|the)\s+)?(?:kids?|children|child|(?:[1-9]|1[0-7]|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)[ -]year[ -]old)\b/i)?.[0];
+ const requiredColor=query.match(/(?:^|[.!?;,]|\bbut)\s*((?:must have\s+(?:a\s+)?(?:bold|unusual|bright) colou?rs?\b)|(?:(?:a\s+)?(?:bold|unusual|bright) colou?rs?\s+(?:is|are)\s+(?:a must(?:-have)?|mandatory|required|non-negotiable)\b))(?=\s*(?:[.!?;,]|$))/i)?.[1];
+ const preferredColor=/\b(?:(?:prefer(?:ably)?|ideally)(?:\s+in)?\s+(?:a\s+)?(?:bold|unusual|bright) colou?rs?\b|(?:a\s+)?(?:bold|unusual|bright) colou?rs?\s+(?:would be|is|are)\s+(?:nice|a bonus)\b)/i.test(query);
+ if(requiredColor&&['evaluate','unsupported'].includes(v.disposition)){
+  if(!v.firm.some(x=>x.key==='unsupported'&&/\bcolou?rs?\b/i.test(x.quote))){
+   v.firm.push({key:'unsupported',value:true,quote:requiredColor});
+  }
+  v.disposition='unsupported';
+ }else if(preferredColor){
   v.soft=[...new Set([...v.soft,'bold_color'])];
  }
- const leadingWireless=boldColor&&query.match(/^wireless headphones(?=\s+(?:under|below|at most)\s+\$\d)/i)?.[0];
- if(leadingWireless&&!/\bwired\b/i.test(query)&&!v.firm.some(x=>x.key==='connection')){
-  v.firm.push({key:'connection',value:'wireless',quote:leadingWireless});
+ const noBuiltInMic=query.match(/\b(?:no built[- ]in mic(?:rophone)?\s+(?:is\s+)?(?:needed|required)|(?:a\s+)?built[- ]in mic(?:rophone)?\s+(?:is\s+unnecessary|isn't\s+(?:needed|required)))\b/i)?.[0];
+ if(noBuiltInMic&&!raw.preferences.some(x=>x.key==='mic'&&/\b(?:prefer|want|like)\b/i.test(x.quote??'')&&!x.quote.includes(noBuiltInMic))){
+  v.soft=v.soft.filter(key=>key!=='mic');
+ }
+ const leadingConnection=query.match(/^(wired|wireless) headphones(?=\s+(?:under|below|at most)\s+\$\d+(?:\.\d{1,2})?(?:\s*(?:[.!?;,]|$)))/i);
+ if(leadingConnection&&!/\b(?:wired|wireless)\b/i.test(query.slice(leadingConnection[0].length))&&!v.firm.some(x=>x.key==='connection')){
+  v.firm.push({key:'connection',value:leadingConnection[1].toLowerCase(),quote:leadingConnection[0]});
  }
  const notices=[];
  if(/\b(?:trail cycling|(?:trail|mountain) bik(?:e|ing)|cycling (?:on|over) trails)\b/i.test(query)){
