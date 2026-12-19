@@ -170,3 +170,21 @@ In the ranking comparisons, rules-only, semantic-only, and feature-aware ranking
 Eight baseline searches and four follow-ups were run under synthetic QA profiles, separate from the external responses. All 94 local tests passed. The public demo remains a saved replay.
 
 [Portfolio evaluation](https://husain-motiwala-product-portfolio.husain-im13.chatgpt.site/discovery-evaluation/#pilot-feedback)
+
+## Project goal and V3 retrospective
+
+The original goal was to turn everyday shopping requests into explainable recommendations, keep hard requirements intact, and ask for clarification or show no verified match when appropriate. V1 used keywords and price. V2A added intent-aware scoring and clarification. V2B enforced verified constraints before ranking and explained score contributions. V3 added semantic ranking and higher-coverage guardrail work on a 60-item synthetic headphone catalog.
+
+I would set separate acceptance gates for extraction, eligibility, clarification, and ranking before choosing a ranker. I would also attach the preview build, interpreted requirements, eligible count, and displayed outcome to feedback so the original empty response can be diagnosed. V3's late failures included lost caps, a confirmed lower cap displaced by pending approval, false withholding, and generic messages that hid missing catalog evidence.
+
+### Testing-based learnings and fixes
+
+The four-theme invited review is complete. Three scoped private-preview checks passed. Kids’ wireless searches now explain budget and child-suitability gaps separately and preserve the other requirements during budget edits. Trail results stayed in budget with suitability marked unverified. Optional color kept eligible unknowns and required neon withheld results with an explanation. The podcast empty result remains open as not reproduced.
+
+- Fresh hardened benchmark: **19/20 (95%) correct decisions**, zero ineligible candidates and one false withholding.
+- Subsequent fresh budget benchmark under the earlier policy: **17/18 (94.4%) correct actions**, with one disallowed eligible pool. The provisional-cap fix passed saved-response replay covering 138 responses.
+- Current local regression checks: **94/94 passed**. Eight synthetic baseline searches and four follow-ups were tracked separately from the invited responses.
+
+These results support continuing invited headphones testing. A broader launch requires a fresh end-to-end guardrail pass and stronger catalog evidence.
+
+[Portfolio learning page](https://husain-motiwala-product-portfolio.husain-im13.chatgpt.site/discovery-evaluation/#testing-outcome)
