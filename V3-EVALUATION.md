@@ -188,3 +188,7 @@ The four-theme invited review is complete. Three scoped private-preview checks p
 These results support continuing invited headphones testing. A broader launch requires a fresh end-to-end guardrail pass and stronger catalog evidence.
 
 [Portfolio learning page](https://husain-motiwala-product-portfolio.husain-im13.chatgpt.site/discovery-evaluation/#testing-outcome)
+
+### Second synthetic QA round
+
+Five live retests verified four fixes: a separate fit preference no longer demotes a leading wireless requirement, explicit age wording triggers child-suitability checks, optional and mandatory bold color remain distinct, and an expressly unnecessary built-in mic does not become a preference. A negated bold-color variant also passed offline. All 98 local tests passed. These synthetic results are separate from invited tester feedback, and the historical podcast empty-result report remains open.
