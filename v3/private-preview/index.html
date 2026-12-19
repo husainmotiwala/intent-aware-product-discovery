@@ -1,0 +1,89 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Private V3 · Headphone finder</title>
+<style>
+:root{font:16px/1.55 system-ui;color:#142938;background:#edf3f1} body{margin:0} main{max-width:46rem;margin:auto;padding:2.5rem 1.2rem 5rem} h1{font-size:clamp(2rem,5vw,3rem);line-height:1.08;margin:.3rem 0 1rem} h2,h3,p{margin:.65rem 0} small{color:#3a5a62} .panel,article{background:white;border:1px solid #c4d6d0;border-radius:14px;padding:1rem 1.1rem;margin:1rem 0} textarea{display:block;box-sizing:border-box;width:100%;padding:.8rem;margin:.45rem 0 .7rem;min-height:7rem;font:inherit;border:1px solid #6d8984;border-radius:8px} button{cursor:pointer;font:inherit;background:#10564b;color:white;border:none;border-radius:8px;padding:.55rem .9rem;margin:.2rem .3rem .2rem 0} button[disabled]{opacity:.5} .sample{color:#17463f;background:#dbeae3} .label{font-weight:700;color:#236259} ul{padding-left:1.2rem} .muted{color:#3a5a62} button:focus-visible,textarea:focus-visible{outline:3px solid #c16832;outline-offset:2px}
+</style>
+<main><p class="label">PRIVATE PREVIEW · SYNTHETIC CATALOG</p><h1>Find the right headphones.</h1><p>Describe how you’ll use them. Review what the model understood before you see any recommendations.</p>
+<form class="panel"><label for="query"><b>What are you looking for?</b></label><textarea id="query" maxlength="350" required placeholder="Wired only, at most $95, comfortable for long calls, and less fan noise for the people on the call."></textarea><button id="review">Review my search</button><div id="samples"></div><small>Runs on your Mac. Search text goes to the model provider for interpretation and ranking; don’t enter personal information. Product names and specs are from a synthetic catalog.</small></form>
+<p id="status" role="status" aria-live="polite"></p><section id="output" aria-label="Search interpretation and results"></section></main>
+<script>
+const q=document.querySelector('#query'),status=document.querySelector('#status'),out=document.querySelector('#output'),review=document.querySelector('#review');
+const el=(tag,text,parent,klass)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(klass)e.className=klass;parent?.append(e);return e};
+const sample={
+ 'Wired & budget':'Wired only, $95 max, comfortable for long calls, and please reduce the fan noise people hear on my mic.',
+ 'Mixed flight needs':'On a flight I want to take the edge off the plane engines but still make out the pilot over the speaker. Max $160.',
+ 'Unclear currency':'My limit is 95, but I can’t confirm if it is CAD or USD.',
+ 'Required spec':'I must connect to three devices simultaneously, at $125 or less.'
+};
+for(const [caption,text] of Object.entries(sample)){const b=el('button',caption,document.querySelector('#samples'),'sample');b.type='button';b.onclick=()=>{q.value=text;status.textContent='';out.replaceChildren();q.focus()};}
+q.addEventListener('input',()=>{out.replaceChildren();status.textContent='';});
+const group=(title,values,parent)=>{el('h3',title,parent);if(!values.length){el('p','None recognized.',parent,'muted');return;}const u=el('ul',undefined,parent);values.forEach(x=>el('li',x,u));};
+const request=(endpoint,body)=>fetch(endpoint,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json());
+const messages={
+ 'no-match':'No product met all the confirmed must-haves. No requirements were relaxed.',
+ unsupported:'The catalog can’t verify a must-have. No recommendations were shown.',
+ conflict:'The must-haves conflict. Please revise your search.',
+ invalid:'I couldn’t verify the interpretation. Reword your requirement and try again.'
+};
+function renderReview(data,typed){
+  out.replaceChildren();
+  if(!data.firm){status.textContent=data.message||'Could not read that request.';return;}
+  status.textContent='';
+  const pane=el('div',undefined,out,'panel');el('h2','Check what I understood',pane);
+  group('Must-haves',data.firm.map(x=>x.label+' · “'+x.evidence+'”'),pane);
+  group(data.mode==='either'?'Either preference is useful':'Preferences',data.preferences,pane);
+  data.notices?.forEach(notice=>el('p',notice,pane,'muted'));
+  if(data.provisionalBudget){const p=data.provisionalBudget;el('p','Budget approval is pending. For now, results stay at or below $'+p.enforced+' USD. If the higher cap is approved, update your search to see what else qualifies.',pane,'muted');}
+  if(data.status==='clarify'){el('p',data.question,pane);el('p','Edit the query above and review it again.',pane);return;}
+  if(data.status!=='ready'){
+   if(data.issues?.length)data.issues.forEach(issue=>el('p',issue,pane));
+   else el('p',messages[data.status]||'No recommendations were shown.',pane);
+   if(data.budgetEdit!=null){
+    const form=el('form',undefined,pane);
+    const label=el('label','New maximum budget (USD) ',form);
+    const amount=el('input',undefined,label);
+    Object.assign(amount,{type:'number',min:'0.01',max:'999999.99',step:'0.01',required:true,value:String(data.budgetEdit)});
+    const apply=el('button','Update budget',form);
+    form.onsubmit=async e=>{
+     e.preventDefault();
+     apply.disabled=true;
+     try{
+      const updated=await request('/budget',{id:data.id,amount:amount.value});
+      if(q.value!==typed||!pane.isConnected)return;
+      if(updated.firm)renderReview(updated,typed);
+      else status.textContent=updated.message||'Could not update the budget.';
+     }catch{status.textContent='The budget update did not respond.';}
+     finally{apply.disabled=false;}
+    };
+   }
+   return;
+  }
+  el('p',data.count+' eligible in this catalog. If I missed a must-have, edit your query and review again before continuing.',pane,'muted');
+  const button=el('button','Show matches',pane);button.type='button';
+  button.onclick=async()=>{
+   button.disabled=true;status.textContent='Ranking verified catalog matches…';
+   try{
+    const data2=await request('/rank',{id:data.id});if(q.value!==typed)return;
+    if(data2.status!=='results'){status.textContent=data2.message||'No results shown.';return;}
+    status.textContent=data2.noFull?'No verified full match. These partial matches still satisfy the filters you reviewed.':'';
+    const r=el('section',undefined,pane);el('h2','Your results',r);
+    data2.results.forEach(p=>{
+     const a=el('article',undefined,r);el('h3',p.name+' · $'+p.price,a);el('p',p.connection+' · '+p.fit,a,'muted');
+     if(p.full!==null)el('p',p.full?'Verified full preference match':'Partial preference match',a,'label');
+     if(p.matched.length)el('p','Matched: '+p.matched.join(', '),a);
+     if(p.missing.length)el('p','Doesn’t meet: '+p.missing.join(', '),a);
+     if(p.unverified.length)el('p','Unverified: '+p.unverified.join(', '),a);
+    });
+    button.remove();r.scrollIntoView({block:'nearest'});
+   }catch{status.textContent='The ranking service did not respond. No results shown.';}
+   finally{button.disabled=false;}
+ };
+}
+document.querySelector('form').onsubmit=async e=>{
+ e.preventDefault();out.replaceChildren();review.disabled=true;const typed=q.value;status.textContent='Reading your request…';
+ try{
+  const data=await request('/interpret',{query:typed});
+  if(q.value===typed)renderReview(data,typed);
+ }catch{status.textContent='The search service did not respond.';}
+ finally{review.disabled=false;}
+};
+</script>
